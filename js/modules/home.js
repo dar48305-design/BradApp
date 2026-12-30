@@ -53,19 +53,88 @@ export function renderHome(root, ctx) {
     }
     if (id === "gia-thanh-long") {
       return {
-        badge: market ? "Đã cập nhật" : "Đang tải",
+        badge: market ? "Tại vườn/vựa" : "Đang tải",
         badgeTone: market ? "ok" : "neutral",
-        sub: market ? summarizeDragon(market) : "Ruột trắng & ruột đỏ"
+        sub: market ? summarizeDragon(market) : "Thu mua lái miền Tây"
       };
     }
     if (id === "gia-gao") {
       return {
-        badge: market ? "Đã cập nhật" : "Đang tải",
+        badge: market ? "Tại ruộng" : "Đang tải",
         badgeTone: market ? "ok" : "neutral",
         sub: market ? summarizeRice(market) : "Lúa tươi & xuất khẩu"
       };
     }
     return { badge: "", badgeTone: "neutral", sub: "" };
+  };
+
+  const renderQuickSummary = () => {
+    const qs = market?.quick_summary;
+    const cd = getCupDienSummary();
+    const cfg = getCupDienSettings();
+    const area = cfg.ward || cfg.district || cd.where || "khu vực nhà mình";
+
+    const rows = [
+      {
+        href: "#/gia-vang",
+        tone: "amber",
+        icon: ICONS.gold,
+        label: "Giá vàng",
+        lines: qs?.gold
+          ? [qs.gold.sjc, qs.gold.nhan].filter(Boolean)
+          : [market ? summarizeGold(market) : "Đang tải giá vàng…"]
+      },
+      {
+        href: "#/gia-thanh-long",
+        tone: "rose",
+        icon: ICONS.dragon,
+        label: "Thanh long (thu mua vựa / vườn)",
+        lines: qs?.dragon
+          ? [qs.dragon.white, qs.dragon.red, qs.dragon.note].filter(Boolean)
+          : [market ? summarizeDragon(market) : "Đang tải giá thu mua thanh long…"]
+      },
+      {
+        href: "#/gia-gao",
+        tone: "green",
+        icon: ICONS.rice,
+        label: "Lúa gạo (tại ruộng & XK)",
+        lines: qs?.rice
+          ? [qs.rice.main, qs.rice.st25, qs.rice.export].filter(Boolean)
+          : [market ? summarizeRice(market) : "Đang tải giá lúa tươi…"]
+      },
+      {
+        href: "#/cup-dien",
+        tone: "teal",
+        icon: ICONS.bolt,
+        label: `Cúp điện · ${area}`,
+        lines: [cd.headline || "Đang kiểm tra lịch…", cd.timeText || cd.detail].filter(Boolean)
+      }
+    ];
+
+    return `
+      <section class="summary-card" aria-label="Tóm tắt nhanh bữa nay">
+        <div class="summary-card-head">
+          <h2 class="section-title">Tóm tắt nhanh bữa nay</h2>
+          <span class="section-meta">${esc(market?.date ? market.updated_display || "" : "Đang tải")}</span>
+        </div>
+        <div class="summary-list">
+          ${rows
+            .map(
+              (r) => `
+            <a class="summary-row tone-${esc(r.tone)}" href="${esc(r.href)}">
+              <span class="summary-icon">${r.icon}</span>
+              <span class="summary-body">
+                <span class="summary-label">${esc(r.label)}</span>
+                ${r.lines.map((ln) => `<span class="summary-line">${esc(ln)}</span>`).join("")}
+              </span>
+              <span class="list-row-chevron">${ICONS.chevronRight}</span>
+            </a>
+          `
+            )
+            .join("")}
+        </div>
+      </section>
+    `;
   };
 
   const paint = () => {
@@ -74,14 +143,14 @@ export function renderHome(root, ctx) {
     const isBulletinPlaying = ttsState.playing && ttsState.label === "bulletin";
     const pct = ttsState.duration > 0 ? Math.min(100, (ttsState.currentTime / ttsState.duration) * 100) : 0;
     const updatedTxt = market?.updated_display ? `Cập nhật: ${market.updated_display}` : "Đang tải bản tin hôm nay…";
-    const scriptTxt = market?.bulletin_text || "Chưa tải được lời bản tin. Bạn vẫn có thể bấm nút bên trên để cập nhật hoặc mở từng mục bên dưới.";
+    const scriptTxt = market?.bulletin_text || "Chưa tải được lời bản tin. Bấm nút làm mới ở góc trên hoặc mở từng mục bên dưới nghen.";
 
     root.innerHTML = `
       <div class="view-enter">
         <section class="bulletin-card" aria-label="Bản tin âm thanh">
           <div class="bulletin-head">
             <div>
-              <p class="bulletin-kicker">Bản tin hôm nay</p>
+              <p class="bulletin-kicker">Bản tin giọng miền Tây</p>
               <h2 class="bulletin-title">Nghe nhanh giá vàng, thanh long, lúa gạo</h2>
               <p class="bulletin-meta">${esc(updatedTxt)}</p>
             </div>
@@ -121,8 +190,10 @@ export function renderHome(root, ctx) {
           </details>
         </section>
 
-        <div class="section-head" style="margin-top:18px">
-          <h2 class="section-title">Chọn mục cần xem</h2>
+        ${renderQuickSummary()}
+
+        <div class="section-head" style="margin-top:16px">
+          <h2 class="section-title">Mở xem chi tiết</h2>
         </div>
 
         <div class="feature-grid">
@@ -175,7 +246,6 @@ export function renderHome(root, ctx) {
     const prevMode = ttsState.mode;
     const prevErr = ttsState.error;
     ttsState = next;
-    // Update progress smoothly without full re-render on every tick
     const bar = root.querySelector("#bulletin-bar");
     const timeEl = root.querySelector("#bulletin-time");
     if (bar && timeEl && prevPlaying === next.playing && prevMode === next.mode && prevErr === next.error) {

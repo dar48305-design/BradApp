@@ -40,18 +40,21 @@ export function summarizeGold(data) {
 
 export function summarizeDragon(data) {
   const items = data?.categories?.dragon_fruit?.items || [];
-  const white = items.find((i) => i.group === "Ruột trắng" && /chợ/i.test(i.name)) || items[0];
-  if (white?.price_text) {
-    return `${white.price_text} đ/kg`;
+  const w = items.find((i) => i.source_id === "vnfood_dragon" && /Ruột trắng/i.test(i.name) && /Miền Tây/i.test(i.name) && /Đẹp/i.test(i.name))
+    || items.find((i) => i.channel === "vuon")
+    || items[0];
+  if (w?.price_text) {
+    return `Trắng đẹp (vựa): ${w.price_text} đ/kg`;
   }
-  return items.length ? `${items.length} mức giá hôm nay` : "Đang cập nhật";
+  return items.length ? `${items.length} mức giá thu mua` : "Đang cập nhật";
 }
 
 export function summarizeRice(data) {
   const items = data?.categories?.rice?.items || [];
-  const paddy = items.find((i) => i.group === "Lúa tươi tại ruộng");
+  const paddy = items.find((i) => i.source_id === "vietnga_rice" && i.group === "Lúa tươi tại ruộng")
+    || items.find((i) => i.group === "Lúa tươi tại ruộng");
   if (paddy?.price_text) {
-    return `${paddy.name.replace(/^Lúa tươi\s*/i, "Lúa ")}: ${paddy.price_text} đ/kg`;
+    return `${paddy.name.replace(/^Lúa tươi\s*/i, "Lúa ").replace(/\s*\(tại ruộng\)/i, "")}: ${paddy.price_text} đ/kg`;
   }
-  return items.length ? `${items.length} mức giá hôm nay` : "Đang cập nhật";
+  return items.length ? `${items.length} mức giá tại ruộng` : "Đang cập nhật";
 }

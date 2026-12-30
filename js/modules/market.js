@@ -157,6 +157,7 @@ export function renderMarket(root, ctx, moduleId) {
                       }
                     </div>
                     <div class="price-value">${esc(it.price_text)} <span class="price-unit">${esc(it.unit || "")}</span></div>
+                    ${it.note ? `<p class="price-note">${esc(it.note)}</p>` : ""}
                     <div class="price-foot">
                       <a class="source-link" href="${esc(it.source_url || "#")}" target="_blank" rel="noopener">
                         Nguồn: ${esc(it.source_name || "")} ${ICONS.external}

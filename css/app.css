@@ -1576,3 +1576,91 @@ details[open] summary::after {
 .source-link svg { width: 13px; height: 13px; }
 .badge-mini.neutral { background: var(--bg-subtle); color: var(--fg-secondary); }
 .badge-mini.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* ===== v2.1 Quick Summary Card & Trader Notes ===== */
+.summary-card {
+  margin-top: 16px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.summary-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+  text-decoration: none;
+  color: var(--fg);
+}
+
+.summary-row:active { opacity: 0.85; }
+
+.summary-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--pri-soft);
+  color: var(--pri);
+}
+.summary-icon svg { width: 20px; height: 20px; }
+
+.summary-row.tone-amber .summary-icon { background: #fef3d6; color: #9a6700; }
+.summary-row.tone-rose .summary-icon { background: #fde9ec; color: #b4234a; }
+.summary-row.tone-green .summary-icon { background: #e5f5ec; color: #1d7a4d; }
+
+:root[data-theme="dark"] .summary-row.tone-amber .summary-icon { background: rgba(244, 190, 85, 0.16); color: #f4be55; }
+:root[data-theme="dark"] .summary-row.tone-rose .summary-icon { background: rgba(244, 114, 148, 0.16); color: #f47294; }
+:root[data-theme="dark"] .summary-row.tone-green .summary-icon { background: rgba(93, 209, 153, 0.16); color: #5dd199; }
+
+.summary-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--fg);
+}
+
+.summary-line {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--fg-secondary);
+}
+
+.price-note {
+  margin: 6px 0 0;
+  font-size: 0.83rem;
+  color: var(--fg-secondary);
+  background: var(--bg-subtle);
+  padding: 6px 10px;
+  border-radius: 10px;
+  line-height: 1.4;
+}

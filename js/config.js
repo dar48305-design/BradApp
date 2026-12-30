@@ -6,7 +6,7 @@
 export const APP_CONFIG = {
   name: "Tùm Lum",
   tagline: "Tin tức & tiện ích gia đình",
-  version: "2.0.0",
+  version: "2.1.0",
   versionUrl: "./version.json",
 
   marketRepoUrl: "https://github.com/dar48305-design/GiaThiTruong",

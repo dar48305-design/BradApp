@@ -26,6 +26,66 @@ export function getTTSState() {
   return { ...state };
 }
 
+/**
+ * Chuẩn hóa văn bản sang văn nói tự nhiên (không viết tắt, không kí tự /, -, %, ...).
+ * Ví dụ: "PNJ" -> "pi en gi", "SJC" -> "ét gi xi", "đ/kg" -> "đồng một ký".
+ */
+export function normalizeForSpeech(text) {
+  let s = String(text ?? "");
+  const rules = [
+    [/\bTP\.\s*HCM\b/gi, "thành phố Hồ Chí Minh"],
+    [/\bĐBSCL\b/gi, "đồng bằng sông Cửu Long"],
+    [/\bNN\s*&\s*MT\b/gi, "nông nghiệp và môi trường"],
+    [/\bSJC\b/gi, "ét gi xi"],
+    [/\bPNJ\b/gi, "pi en gi"],
+    [/\bDOJI\b/gi, "đô gi"],
+    [/\bVFA\b/gi, "hiệp hội lương thực Việt Nam"],
+    [/\bXAU\s*\/\s*USD\b/gi, "vàng thế giới"],
+    [/\bUSD\s*\/\s*tấn\b/gi, "đô la Mỹ một tấn"],
+    [/\bUSD\s*\/\s*oz\b/gi, "đô la Mỹ một ao"],
+    [/\bUSD\b/gi, "đô la Mỹ"],
+    [/\bOM\s*5451\b/gi, "ô em năm bốn năm một"],
+    [/\bOM\s*18\b/gi, "ô em mười tám"],
+    [/\bOM\s*380\b/gi, "ô em ba tám mươi"],
+    [/\bIR\s*50404\b/gi, "i rờ năm không bốn không bốn"],
+    [/\bIR\s*5451\b/gi, "i rờ năm bốn năm một"],
+    [/\bIR\s*504\b/gi, "i rờ năm linh bốn"],
+    [/\bST\s*25\b/gi, "ét tê hai lăm"],
+    [/\bST\s*24\b/gi, "ét tê hai tư"],
+    [/\bDS\s*1\b/gi, "đề ét một"],
+    [/\b24K\b/gi, "hai mươi bốn ca"],
+    [/\b18K\b/gi, "mười tám ca"],
+    [/\b14K\b/gi, "mười bốn ca"],
+    [/\b10K\b/gi, "mười ca"],
+    [/999\.9|9999/g, "bốn số chín"],
+    [/\bđ\s*\/\s*kg\b|\bđồng\s*\/\s*kg\b/gi, "đồng một ký"],
+    [/\bđ\s*\/\s*lượng\b|\bđồng\s*\/\s*lượng\b/gi, "đồng một lượng"],
+    [/\bkg\b/gi, "ký"],
+    [/\bBQ\b/gi, "bình quân"],
+    [/\bXK\b/gi, "xuất khẩu"],
+    [/\bĐVT\b/gi, "đơn vị tính"],
+    [/\bQL\s*(\d+)/gi, "quốc lộ $1"],
+    [/\bKP\s*(\d+)/gi, "khu phố $1"],
+    [/%/g, " phần trăm "],
+    [/(\d{1,2})\s*:\s*(\d{2})/g, "$1 giờ $2"],
+    [/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})/g, "ngày $1 tháng $2 năm $3"],
+    [/(\d{1,2})\s*\/\s*(\d{1,2})/g, "ngày $1 tháng $2"],
+    [/\s*[-–—~]\s*/g, " đến "],
+    [/\s*\/\s*/g, " "],
+    [/[▲▼➖•·|()\[\]{}"'`<>]/g, " "],
+    [/\s*&\s*/g, " và "],
+    [/\s*:\s*/g, ", "],
+    [/\s*;\s*/g, ", "]
+  ];
+  for (const [re, rep] of rules) s = s.replace(re, rep);
+  // Strip thousand-separator dots so TTS reads natural numbers
+  s = s.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2");
+  s = s.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2");
+  s = s.replace(/\s+([,.])/g, "$1");
+  s = s.replace(/([,.]){2,}/g, "$1");
+  return s.replace(/\s+/g, " ").trim();
+}
+
 function getAudio() {
   if (!audioEl) {
     audioEl = new Audio();
@@ -51,9 +111,7 @@ function getAudio() {
 
 export function setPlaybackRate(rate) {
   state.rate = rate;
-  if (audioEl) {
-    audioEl.playbackRate = rate;
-  }
+  if (audioEl) audioEl.playbackRate = rate;
   emit();
 }
 
@@ -65,13 +123,7 @@ export function stopAllAudio() {
   if ("speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch {}
   }
-  state = {
-    ...state,
-    playing: false,
-    mode: "idle",
-    currentTime: 0,
-    error: ""
-  };
+  state = { ...state, playing: false, mode: "idle", currentTime: 0, error: "" };
   emit();
 }
 
@@ -88,42 +140,33 @@ function pickVietnameseVoice() {
 
 export function speakText(text, rate = state.rate, tag = "speech") {
   stopAllAudio();
-  if (!text || !("speechSynthesis" in window)) {
+  const clean = normalizeForSpeech(text);
+  if (!clean || !("speechSynthesis" in window)) {
     state.error = "Trình duyệt không hỗ trợ đọc giọng nói.";
     emit();
     return false;
   }
-  const utter = new SpeechSynthesisUtterance(text);
+  const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = "vi-VN";
   utter.rate = Math.max(0.75, Math.min(1.4, Number(rate) || 1.0));
   const v = pickVietnameseVoice();
   if (v) utter.voice = v;
 
   utter.onstart = () => {
-    state.playing = true;
-    state.mode = "speech";
-    state.label = tag;
-    state.error = "";
+    state.playing = true; state.mode = "speech"; state.label = tag; state.error = "";
     emit();
   };
   utter.onend = () => {
-    state.playing = false;
-    state.mode = "idle";
-    state.label = "idle";
+    state.playing = false; state.mode = "idle"; state.label = "idle";
     emit();
   };
   utter.onerror = () => {
-    state.playing = false;
-    state.mode = "idle";
-    state.label = "idle";
+    state.playing = false; state.mode = "idle"; state.label = "idle";
     state.error = "Không phát được giọng đọc trên máy.";
     emit();
   };
 
-  state.playing = true;
-  state.mode = "speech";
-  state.label = tag;
-  state.rate = rate;
+  state.playing = true; state.mode = "speech"; state.label = tag; state.rate = rate;
   emit();
   window.speechSynthesis.speak(utter);
   return true;
@@ -132,14 +175,12 @@ export function speakText(text, rate = state.rate, tag = "speech") {
 export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate, versionStamp = "" } = {}) {
   const el = getAudio();
 
-  // If currently playing bulletin audio, pause it
   if (state.playing && state.mode === "audio" && state.label === "bulletin") {
     el.pause();
     state.playing = false;
     emit();
     return;
   }
-  // If paused midway in bulletin audio, resume
   if (!state.playing && state.mode === "audio" && state.label === "bulletin" && el.src && el.currentTime > 0 && el.currentTime < (el.duration || 1)) {
     el.playbackRate = rate;
     try {
@@ -147,11 +188,8 @@ export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate
       state.playing = true;
       emit();
       return;
-    } catch {
-      // fall through to reload / fallback
-    }
+    } catch {}
   }
-  // If speech bulletin currently playing, stop it
   if (state.playing && state.mode === "speech" && state.label === "bulletin") {
     stopAllAudio();
     return;
@@ -161,10 +199,7 @@ export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate
   const bust = versionStamp ? encodeURIComponent(versionStamp) : String(Math.floor(Date.now() / 60000));
   el.src = `${APP_CONFIG.marketAudioUrl}?t=${bust}`;
   el.playbackRate = rate;
-  state.rate = rate;
-  state.mode = "audio";
-  state.label = "bulletin";
-  state.error = "";
+  state.rate = rate; state.mode = "audio"; state.label = "bulletin"; state.error = "";
   emit();
 
   try {
@@ -172,14 +207,11 @@ export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate
     state.playing = true;
     emit();
   } catch {
-    // Fallback cleanly to speechSynthesis if MP3 unavailable or blocked
     if (fallbackText) {
       state.error = "Chưa có file bản tin MP3, đang đọc bằng giọng trên máy.";
       speakText(fallbackText, rate, "bulletin");
     } else {
-      state.playing = false;
-      state.mode = "idle";
-      state.label = "idle";
+      state.playing = false; state.mode = "idle"; state.label = "idle";
       state.error = "Chưa tải được bản tin âm thanh.";
       emit();
     }
