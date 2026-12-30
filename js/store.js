@@ -15,10 +15,11 @@ export function writeJSON(key, value) {
   }
 }
 
-const PREFS_KEY = "tumlum.prefs.v1";
+const PREFS_KEY = "tumlum.prefs.v2";
 const DEFAULT_PREFS = {
-  theme: "auto", // "auto" | "light" | "dark"
-  scale: "normal" // "normal" | "large"
+  theme: "auto",     // "auto" | "light" | "dark"
+  scale: "large",    // Default large text so mom can read easily
+  speechRate: 1.0    // 0.85 (Chậm) | 1.0 (Vừa) | 1.15 (Nhanh)
 };
 
 export function getPrefs() {

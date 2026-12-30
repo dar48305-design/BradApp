@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "updated": "2026-12-30",
-  "notes": "Khởi tạo ứng dụng tổng Tùm Lum và tích hợp tiện ích Lịch cúp điện."
+  "notes": "Thêm bản tin âm thanh, Giá vàng, Giá thanh long, Giá gạo và nút đọc lịch cúp điện. Đã bỏ hoàn toàn thông báo đẩy."
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Tùm Lum – Tiện ích gia đình",
+  "name": "Tùm Lum – Tin tức & tiện ích gia đình",
   "short_name": "Tùm Lum",
-  "description": "Ứng dụng tổng hợp tiện ích gia đình: lịch cúp điện, thông báo và các công cụ hàng ngày.",
+  "description": "Đọc và nghe nhanh bản tin giá vàng, thanh long, lúa gạo và lịch cúp điện.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

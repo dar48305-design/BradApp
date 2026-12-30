@@ -4,6 +4,7 @@ import { applyPrefs, esc } from "./store.js";
 import { initUpdater } from "./updater.js";
 import { renderHome } from "./modules/home.js";
 import { renderCupDien } from "./modules/cupdien.js";
+import { renderMarket } from "./modules/market.js";
 import { renderSettings } from "./modules/settings.js";
 
 const viewRoot = document.getElementById("view-root");
@@ -96,6 +97,12 @@ function mount(route) {
     renderCupDien(viewRoot, ctx, "schedule");
   } else if (route === "/cup-dien/settings") {
     renderCupDien(viewRoot, ctx, "settings");
+  } else if (route === "/gia-vang") {
+    renderMarket(viewRoot, ctx, "gia-vang");
+  } else if (route === "/gia-thanh-long") {
+    renderMarket(viewRoot, ctx, "gia-thanh-long");
+  } else if (route === "/gia-gao") {
+    renderMarket(viewRoot, ctx, "gia-gao");
   } else if (route === "/settings") {
     renderSettings(viewRoot, ctx);
   } else {

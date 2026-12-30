@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "tumlum-cache-";
-const CACHE_NAME = `${CACHE_PREFIX}v1.0.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.0.0`;
 
 const APP_SHELL = [
   "./",
@@ -10,9 +10,12 @@ const APP_SHELL = [
   "./js/store.js",
   "./js/router.js",
   "./js/updater.js",
+  "./js/marketData.js",
+  "./js/tts.js",
   "./js/app.js",
   "./js/modules/home.js",
   "./js/modules/cupdien.js",
+  "./js/modules/market.js",
   "./js/modules/settings.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -24,7 +27,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
   );
-  // Don't force-skipWaiting while an older tab might be open; allow updater toast or message trigger.
 });
 
 self.addEventListener("activate", (event) => {
@@ -51,16 +53,14 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept cross-origin API calls (e.g. data.json on other repos, ntfy.sh, Google Fonts).
+  // Never intercept cross-origin API calls or audio streams.
   if (url.origin !== self.location.origin) return;
 
-  // Always try network first for version.json so update checks are live.
   if (url.pathname.endsWith("version.json")) {
     event.respondWith(fetch(req, { cache: "no-store" }));
     return;
   }
 
-  // Icons: cache-first for instant rendering.
   if (url.pathname.includes("/icons/")) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -77,7 +77,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App shell (HTML/CSS/JS/manifest): network-first so updates arrive automatically without reinstalling PWA.
   event.respondWith(
     fetch(req)
       .then((res) => {

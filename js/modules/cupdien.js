@@ -1,5 +1,6 @@
 import { APP_CONFIG, ICONS } from "../config.js";
-import { esc, pageBaseUrl, readJSON, writeJSON } from "../store.js";
+import { esc, getPrefs, readJSON, writeJSON } from "../store.js";
+import { speakText, stopAllAudio, subscribeTTS } from "../tts.js";
 
 const MODULE_CFG = APP_CONFIG.modules.find((m) => m.id === "cup-dien");
 const DATA_URL = MODULE_CFG ? MODULE_CFG.dataUrl : "https://dar48305-design.github.io/Lichcupdientanan/data.json";
@@ -43,6 +44,7 @@ const dlab = (i) => {
   return `${WD[d.getDay()]} ${dmy(d)}`;
 };
 
+export function getCupDienSettings() { return getSettings(); }
 function getSettings() {
   return { ...DEFAULT_SETTINGS, ...(readJSON(SETTINGS_KEY, {}) || {}) };
 }
@@ -442,19 +444,12 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
       ? `<p class="meta-foot">Cập nhật lúc ${esc(data.updated)}${data.ts ? ` (${esc(formatRelativeAge(data.ts))})` : ""} · Nguồn: Lichcupdientanan</p>`
       : "";
 
-    return `${notices.join("")}${content}${foot}`;
+    const readBtn = `<div class="card compact-card"><button class="btn btn-primary" id="btn-read-cupdien" type="button">${ICONS.volume}Nghe đọc lịch cúp điện</button></div>`;
+    return `${readBtn}${notices.join("")}${content}${foot}`;
   }
 
   function renderSettingsHtml() {
     const sources = data?.sources || [];
-    const hours = data?.hours && data.hours.length ? data.hours : [7];
-    if (!hours.includes(Number(state.hour))) {
-      state.hour = hours.includes(7) ? 7 : hours[0];
-    }
-    const tp = computeTopic(data, state);
-    const watch = data?.watch || ["*"];
-    const watchKey = `${state.src}${wk(state.ward) ? `-${wk(state.ward)}` : ""}`;
-    const isWatched = !data || watch.includes("*") || watch.includes(watchKey);
 
     return `
       <div class="card">
@@ -491,44 +486,6 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
       </div>
 
       <div class="card">
-        <h2 class="card-title">Thông báo qua ntfy</h2>
-        ${
-          isWatched
-            ? `<p class="card-desc">Nhận nhắc lịch tự động trên điện thoại trước khi cúp điện.</p>`
-            : `<div class="notice-bar" style="margin:10px 0 0">Khu vực này chưa bật tự động gửi thông báo (vẫn xem được lịch). Cần thêm "${esc(watchKey)}" vào biến WATCH trên repo Lichcupdientanan.</div>`
-        }
-        <div class="field">
-          <label class="field-label" for="cd-hour">Giờ nhận thông báo mỗi ngày</label>
-          <select id="cd-hour">
-            ${hours
-              .map((h) => `<option value="${h}">${h}:00 ${h < 12 ? "sáng" : h < 18 ? "chiều" : "tối"}</option>`)
-              .join("")}
-          </select>
-        </div>
-        <label class="check-row" for="cd-simple">
-          <input type="checkbox" id="cd-simple">
-          <span>Tin ngắn gọn (chỉ ngày và giờ)</span>
-        </label>
-        <span class="hint">Khi đổi giờ hoặc kiểu tin, bấm đăng ký lại trên ntfy.</span>
-
-        <div style="margin-top:14px">
-          <a class="btn btn-primary" id="cd-sub" href="#">Đăng ký thông báo khu vực này</a>
-          <button class="btn btn-success" id="cd-test" type="button">Gửi thông báo thử</button>
-        </div>
-        <div class="test-result" id="cd-res"></div>
-
-        <div class="topic-box">
-          <span class="topic-code" id="cd-tp">${esc(tp || "Đang tải topic…")}</span>
-          <button class="copy-chip" id="cd-copy" type="button">Sao chép</button>
-        </div>
-
-        <div class="btn-row">
-          <a class="btn btn-neutral btn-sm" style="min-height:44px;width:100%" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">ntfy Android</a>
-          <a class="btn btn-neutral btn-sm" style="min-height:44px;width:100%" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">ntfy iPhone</a>
-        </div>
-      </div>
-
-      <div class="card">
         <details>
           <summary>Lọc nâng cao (tùy chọn)</summary>
           <div class="field" style="margin-top:10px">
@@ -546,7 +503,7 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
       <div class="view-enter">
         <div class="seg-tabs" role="tablist" aria-label="Chế độ xem lịch cúp điện">
           <button class="seg-tab ${activeTab === "schedule" ? "active" : ""}" id="tab-schedule" type="button" role="tab" aria-selected="${activeTab === "schedule"}">Lịch cúp điện</button>
-          <button class="seg-tab ${activeTab === "settings" ? "active" : ""}" id="tab-settings" type="button" role="tab" aria-selected="${activeTab === "settings"}">Khu vực & thông báo</button>
+          <button class="seg-tab ${activeTab === "settings" ? "active" : ""}" id="tab-settings" type="button" role="tab" aria-selected="${activeTab === "settings"}">Khu vực & lọc</button>
         </div>
         <div id="cd-pane">
           ${activeTab === "schedule" ? renderScheduleHtml() : renderSettingsHtml()}
@@ -577,6 +534,18 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
       });
     }
 
+    const readCdBtn = root.querySelector("#btn-read-cupdien");
+    if (readCdBtn) {
+      readCdBtn.addEventListener("click", () => {
+        const rs = filterRows(data, state, false).filter((r) => !isDone(r));
+        const where = state.ward || "khu vực đã chọn";
+        const speech = rs.length
+          ? `Lịch cúp điện tại ${where}: có ${rs.length} lịch sắp tới. ` + rs.slice(0, 5).map((r) => `${labelUpper(r.n)}, ngày ${dlab(r)}, lúc ${hhmm(r.time)}, khu vực ${String(r.area || "").slice(0, 120)}.`).join(" ")
+          : `Hiện không có lịch cúp điện tại ${where} trong ${state.days} ngày tới.`;
+        speakText(speech, getPrefs().speechRate || 1.0, "cup-dien");
+      });
+    }
+
     if (activeTab === "settings") bindSettingsEvents();
   }
 
@@ -586,14 +555,7 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
     const wardInp = root.querySelector("#cd-wardx");
     const daysSel = root.querySelector("#cd-days");
     const doneChk = root.querySelector("#cd-done");
-    const hourSel = root.querySelector("#cd-hour");
-    const simpleChk = root.querySelector("#cd-simple");
     const kwInp = root.querySelector("#cd-kw");
-    const subLink = root.querySelector("#cd-sub");
-    const testBtn = root.querySelector("#cd-test");
-    const resEl = root.querySelector("#cd-res");
-    const tpEl = root.querySelector("#cd-tp");
-    const copyBtn = root.querySelector("#cd-copy");
 
     if (srcSel && data?.sources?.length) {
       if (!getSource(data, state.src)) state.src = data.sources[0].id;
@@ -601,14 +563,11 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
     }
     daysSel.value = String(state.days);
     doneChk.checked = Boolean(state.done);
-    hourSel.value = String(state.hour);
-    simpleChk.checked = Boolean(state.simple);
     if (kwInp) kwInp.value = state.kw || "";
 
     populateWardSelect(wardSel, wardInp);
 
     const refreshTopic = () => {
-      tpEl.textContent = computeTopic(data, state) || "Chưa có dữ liệu";
       setHeaderSubtitle();
     };
 
@@ -649,89 +608,12 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
       saveSettings(state);
     });
 
-    hourSel.addEventListener("change", () => {
-      state.hour = Number(hourSel.value);
-      saveSettings(state);
-      refreshTopic();
-    });
-
-    simpleChk.addEventListener("change", () => {
-      state.simple = simpleChk.checked;
-      saveSettings(state);
-      refreshTopic();
-    });
-
     if (kwInp) {
       kwInp.addEventListener("input", () => {
         state.kw = kwInp.value;
         saveSettings(state);
       });
     }
-
-    subLink.addEventListener("click", (e) => {
-      e.preventDefault();
-      const t = computeTopic(data, state);
-      if (!t) {
-        ctx.toast("Chưa tải xong dữ liệu khu vực");
-        return;
-      }
-      location.href = `ntfy://ntfy.sh/${t}`;
-      setTimeout(() => {
-        if (!document.hidden) location.href = `https://ntfy.sh/${t}`;
-      }, 1200);
-    });
-
-    copyBtn.addEventListener("click", async () => {
-      const t = computeTopic(data, state);
-      if (!t) return;
-      try {
-        await navigator.clipboard.writeText(t);
-        ctx.toast("Đã sao chép topic");
-      } catch {
-        ctx.toast("Không sao chép tự động được, hãy giữ chọn thủ công");
-      }
-    });
-
-    testBtn.addEventListener("click", async () => {
-      const t = computeTopic(data, state);
-      if (!t) {
-        resEl.textContent = "Chưa tải được dữ liệu để gửi thử.";
-        return;
-      }
-      const rs = filterRows(data, state, true);
-      testBtn.disabled = true;
-      resEl.textContent = "Đang gửi…";
-
-      const targetUrl = `${pageBaseUrl()}#/cup-dien`;
-      const title = rs.length
-        ? `[THỬ] Cúp điện ${labelUpper(rs[0].n).toLowerCase()} · ${state.ward || "khu vực"}`
-        : "[THỬ] Thông báo hoạt động";
-      const msg = rs.length
-        ? buildMessage(rs, state.simple)
-        : `Hiện chưa có lịch cúp điện nào trong 5 ngày tới${state.ward ? ` ở ${state.ward}` : ""}. Khi có lịch, bạn sẽ nhận thông báo như thế này.`;
-
-      try {
-        const res = await fetch("https://ntfy.sh", {
-          method: "POST",
-          body: JSON.stringify({
-            topic: t,
-            title,
-            message: msg,
-            priority: 4,
-            tags: ["zap"],
-            click: targetUrl,
-            actions: [{ action: "view", label: "Mở Tùm Lum", url: targetUrl, clear: true }]
-          })
-        });
-        resEl.textContent = res.ok
-          ? `${rs.length ? `Đã gửi ${rs.length} lịch hiện có` : "Đã gửi tin thử (hiện chưa có lịch)"} tới topic ${t}. Nếu máy chưa hiện thông báo, kiểm tra ứng dụng ntfy đã đăng ký đúng topic và tắt tiết kiệm pin cho ntfy.`
-          : `Gửi chưa thành công (HTTP ${res.status}).`;
-      } catch {
-        resEl.textContent = "Không gửi được, hãy kiểm tra kết nối mạng.";
-      } finally {
-        testBtn.disabled = false;
-      }
-    });
   }
 
   renderBody();

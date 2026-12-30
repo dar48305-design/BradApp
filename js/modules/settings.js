@@ -1,5 +1,6 @@
 import { APP_CONFIG, ICONS } from "../config.js";
 import { esc, getPrefs, setPrefs } from "../store.js";
+import { setPlaybackRate } from "../tts.js";
 import { canInstallPWA, checkRemoteVersion, isStandalonePWA, promptInstallPWA } from "../updater.js";
 
 export function renderSettings(root, ctx) {
@@ -14,13 +15,31 @@ export function renderSettings(root, ctx) {
     const prefs = getPrefs();
     const standalone = isStandalonePWA();
     const installable = canInstallPWA();
+    const uniqueRepos = [...new Set(APP_CONFIG.modules.map((m) => m.repoUrl))];
 
     root.innerHTML = `
       <div class="view-enter">
         <div class="section-head">
-          <h2 class="section-title">Hiển thị</h2>
+          <h2 class="section-title">Hiển thị & giọng đọc</h2>
         </div>
         <div class="card">
+          <div class="field">
+            <span class="field-label">Cỡ chữ</span>
+            <div class="option-pills two-col" role="group" aria-label="Chọn cỡ chữ">
+              <button class="option-pill ${prefs.scale === "normal" ? "active" : ""}" data-scale-opt="normal" type="button">Vừa</button>
+              <button class="option-pill ${prefs.scale === "large" ? "active" : ""}" data-scale-opt="large" type="button">Lớn (dễ đọc)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Tốc độ đọc bản tin mặc định</span>
+            <div class="option-pills" role="group" aria-label="Chọn tốc độ đọc">
+              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 0.85) < 0.05 ? "active" : ""}" data-rate-opt="0.85" type="button">Chậm</button>
+              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 1.0) < 0.05 ? "active" : ""}" data-rate-opt="1.0" type="button">Vừa</button>
+              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 1.15) < 0.05 ? "active" : ""}" data-rate-opt="1.15" type="button">Nhanh</button>
+            </div>
+          </div>
+
           <div class="field">
             <span class="field-label">Giao diện màu</span>
             <div class="option-pills" role="group" aria-label="Chọn giao diện màu">
@@ -29,22 +48,13 @@ export function renderSettings(root, ctx) {
               <button class="option-pill ${prefs.theme === "dark" ? "active" : ""}" data-theme-opt="dark" type="button">Tối</button>
             </div>
           </div>
-
-          <div class="field">
-            <span class="field-label">Cỡ chữ (dễ đọc cho người lớn tuổi)</span>
-            <div class="option-pills two-col" role="group" aria-label="Chọn cỡ chữ">
-              <button class="option-pill ${prefs.scale === "normal" ? "active" : ""}" data-scale-opt="normal" type="button">Vừa</button>
-              <button class="option-pill ${prefs.scale === "large" ? "active" : ""}" data-scale-opt="large" type="button">Lớn</button>
-            </div>
-          </div>
         </div>
 
         <div class="section-head">
           <h2 class="section-title">Cập nhật & cài đặt ứng dụng</h2>
         </div>
         <div class="card">
-          <h3 class="card-title">Không cần cài lại PWA khi có bản mới</h3>
-          <p class="card-desc">Ứng dụng luôn ưu tiên tải bản mới nhất khi có mạng. Hiện tại: <strong>v${esc(APP_CONFIG.version)}</strong>.</p>
+          <p class="card-desc">Phiên bản hiện tại: <strong>v${esc(APP_CONFIG.version)}</strong>. App ưu tiên tải dữ liệu mới nhất khi có mạng.</p>
           <div style="margin-top:14px">
             <button class="btn btn-primary" id="btn-check-update" type="button">Kiểm tra cập nhật ngay</button>
             ${
@@ -63,8 +73,8 @@ export function renderSettings(root, ctx) {
             <details style="margin-top:12px">
               <summary>Cách đưa lên màn hình chính (chỉ làm 1 lần)</summary>
               <ol class="steps-list">
-                <li><strong>iPhone (Safari):</strong> bấm nút Chia sẻ → chọn <em>Thêm vào MH chính</em>.</li>
-                <li><strong>Android (Chrome):</strong> bấm dấu 3 chấm → chọn <em>Cài đặt ứng dụng</em> hoặc <em>Thêm vào màn hình chính</em>.</li>
+                <li><strong>iPhone (Safari):</strong> bấm Chia sẻ → <em>Thêm vào MH chính</em>.</li>
+                <li><strong>Android (Chrome):</strong> bấm 3 chấm → <em>Cài đặt ứng dụng</em>.</li>
               </ol>
             </details>
           `
@@ -73,32 +83,23 @@ export function renderSettings(root, ctx) {
         </div>
 
         <div class="section-head">
-          <h2 class="section-title">Nguồn dữ liệu đã kết nối</h2>
-          <span class="section-meta">${APP_CONFIG.modules.length} nguồn</span>
+          <h2 class="section-title">Nguồn dữ liệu</h2>
+          <span class="section-meta">${uniqueRepos.length} kho</span>
         </div>
         <div class="list-group">
-          ${APP_CONFIG.modules
+          ${uniqueRepos
             .map(
-              (m) => `
-            <a class="list-row" href="${esc(m.repoUrl)}" target="_blank" rel="noopener">
-              <span class="list-row-icon">${ICONS[m.icon] || ICONS.bolt}</span>
+              (url) => `
+            <a class="list-row" href="${esc(url)}" target="_blank" rel="noopener">
               <span class="list-row-body">
-                <span class="list-row-title">
-                  ${esc(m.title)}
-                  <span class="badge-mini ok">Hoạt động</span>
-                </span>
-                <span class="list-row-sub">${esc(m.repoUrl.replace("https://github.com/", ""))}</span>
+                <span class="list-row-title">${esc(url.replace("https://github.com/", ""))}</span>
+                <span class="list-row-sub">${url.includes("GiaThiTruong") ? "Giá vàng, thanh long, gạo & audio bản tin" : "Lịch cúp điện Long An / Tây Ninh"}</span>
               </span>
               <span class="list-row-chevron">${ICONS.chevronRight}</span>
             </a>
           `
             )
             .join("")}
-        </div>
-
-        <div class="card">
-          <h3 class="card-title">Gắn thêm tiện ích từ repo khác</h3>
-          <p class="card-desc">Kiến trúc tách rời dữ liệu và giao diện: các repo dữ liệu khác chỉ cần xuất file JSON qua GitHub Pages, rồi khai báo thêm 1 mục trong <code>js/config.js</code> là xuất hiện ngay trên trang chủ.</p>
         </div>
       </div>
     `;
@@ -117,6 +118,15 @@ export function renderSettings(root, ctx) {
       });
     });
 
+    root.querySelectorAll("[data-rate-opt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.getAttribute("data-rate-opt")) || 1.0;
+        setPrefs({ speechRate: val });
+        setPlaybackRate(val);
+        paint();
+      });
+    });
+
     const checkBtn = root.querySelector("#btn-check-update");
     const resultEl = root.querySelector("#update-check-result");
     checkBtn.addEventListener("click", async () => {
@@ -126,9 +136,9 @@ export function renderSettings(root, ctx) {
       if (res.offline) {
         resultEl.textContent = "Không có kết nối mạng để kiểm tra cập nhật.";
       } else if (res.hasUpdate) {
-        resultEl.textContent = `Đã tìm thấy bản mới v${res.remoteVersion}. Bấm nút "Cập nhật" ở phía trên để áp dụng.`;
+        resultEl.textContent = `Có bản mới v${res.remoteVersion}. Bấm nút "Cập nhật" ở phía trên.`;
       } else {
-        resultEl.textContent = `Bạn đang dùng phiên bản mới nhất (v${APP_CONFIG.version}).`;
+        resultEl.textContent = `Đang dùng phiên bản mới nhất (v${APP_CONFIG.version}).`;
       }
       checkBtn.disabled = false;
     });
@@ -144,9 +154,5 @@ export function renderSettings(root, ctx) {
   };
 
   paint();
-
-  const onInstallAvailable = () => {
-    if (ctx.isActive()) paint();
-  };
-  window.addEventListener("tumlum:install-available", onInstallAvailable, { once: true });
+  window.addEventListener("tumlum:install-available", () => { if (ctx.isActive()) paint(); }, { once: true });
 }
