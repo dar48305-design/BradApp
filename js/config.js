@@ -1,17 +1,24 @@
 /**
- * Cấu hình trung tâm của ứng dụng Tùm Lum v2.0.
+ * Cấu hình trung tâm của ứng dụng Tùm Lum v2.2.
  * - KHÔNG sử dụng thông báo đẩy (PWA / ntfy).
- * - Tập trung vào đọc & nghe tin tức nhanh cho người lớn tuổi.
+ * - Tập trung vào đọc & nghe tin tức nhanh, chữ to, giọng đọc thống nhất.
  */
+export const SPEECH_SPEEDS = [
+  { val: 1.0, label: "Chậm" },
+  { val: 1.2, label: "Vừa" },
+  { val: 1.4, label: "Nhanh" }
+];
+
 export const APP_CONFIG = {
   name: "Tùm Lum",
   tagline: "Tin tức & tiện ích gia đình",
-  version: "2.1.0",
+  version: "2.2.0",
   versionUrl: "./version.json",
 
   marketRepoUrl: "https://github.com/dar48305-design/GiaThiTruong",
   marketDataUrl: "https://dar48305-design.github.io/GiaThiTruong/data.json",
   marketAudioUrl: "https://dar48305-design.github.io/GiaThiTruong/audio/bulletin.mp3",
+  marketAudioBaseUrl: "https://dar48305-design.github.io/GiaThiTruong/audio/",
 
   modules: [
     {

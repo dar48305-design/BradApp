@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "tumlum-cache-";
-const CACHE_NAME = `${CACHE_PREFIX}v2.1.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v2.2.0`;
 
 const APP_SHELL = [
   "./",

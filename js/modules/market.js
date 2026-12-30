@@ -1,7 +1,7 @@
 import { APP_CONFIG, ICONS } from "../config.js";
 import { esc, getPrefs } from "../store.js";
 import { getCachedMarketData, loadMarketData } from "../marketData.js";
-import { speakText, stopAllAudio, subscribeTTS } from "../tts.js";
+import { resolveMarketAudioUrl, stopAllAudio, subscribeTTS, toggleAudioClip } from "../tts.js";
 
 function buildCategorySpeech(catTitle, items) {
   const top = items.slice(0, 6);
@@ -205,7 +205,16 @@ export function renderMarket(root, ctx, moduleId) {
       if (isSpeakingHere) {
         stopAllAudio();
       } else {
-        speakText(buildCategorySpeech(pageTitle, filtered), getPrefs().speechRate || 1.0, moduleId);
+        const useUnified = activeSource === "all" && activeGroup === "all";
+        const audioUrl = useUnified ? resolveMarketAudioUrl(data, catKey) : "";
+        const fallback = (useUnified && data?.card_summaries?.[catKey]) || buildCategorySpeech(pageTitle, filtered);
+        toggleAudioClip({
+          url: audioUrl,
+          fallbackText: fallback,
+          rate: getPrefs().speechRate || 1.2,
+          label: moduleId,
+          versionStamp: data?.updated_at || ""
+        });
       }
     });
 

@@ -15,15 +15,29 @@ export function writeJSON(key, value) {
   }
 }
 
-const PREFS_KEY = "tumlum.prefs.v2";
+const PREFS_KEY = "tumlum.prefs.v3";
+const OLD_PREFS_KEY = "tumlum.prefs.v2";
 const DEFAULT_PREFS = {
   theme: "auto",     // "auto" | "light" | "dark"
-  scale: "large",    // Default large text so mom can read easily
-  speechRate: 1.0    // 0.85 (Chậm) | 1.0 (Vừa) | 1.15 (Nhanh)
+  scale: "large",    // Default large text so family can read easily
+  speechRate: 1.2    // 1.0 (Chậm) | 1.2 (Vừa) | 1.4 (Nhanh)
 };
 
 export function getPrefs() {
-  return { ...DEFAULT_PREFS, ...(readJSON(PREFS_KEY, {}) || {}) };
+  const cur = readJSON(PREFS_KEY, null);
+  if (cur) return { ...DEFAULT_PREFS, ...cur };
+  // Preserve theme/scale from v2 while adopting the new faster speech default
+  const old = readJSON(OLD_PREFS_KEY, null);
+  if (old) {
+    const migrated = {
+      theme: old.theme || DEFAULT_PREFS.theme,
+      scale: old.scale || DEFAULT_PREFS.scale,
+      speechRate: DEFAULT_PREFS.speechRate
+    };
+    writeJSON(PREFS_KEY, migrated);
+    return migrated;
+  }
+  return { ...DEFAULT_PREFS };
 }
 
 export function setPrefs(patch) {
@@ -51,7 +65,7 @@ export function applyPrefs(prefs = getPrefs()) {
   if (meta) {
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isDark = prefs.theme === "dark" || (prefs.theme === "auto" && prefersDark);
-    meta.setAttribute("content", isDark ? "#0E1617" : "#0F5C5C");
+    meta.setAttribute("content", isDark ? "#0e130d" : "#eef6e6");
   }
 }
 

@@ -8,7 +8,7 @@ let state = {
   label: "idle",
   currentTime: 0,
   duration: 0,
-  rate: 1.0,
+  rate: 1.2,
   error: ""
 };
 
@@ -26,12 +26,116 @@ export function getTTSState() {
   return { ...state };
 }
 
+const _DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+
+export function numToVi(n) {
+  n = Math.trunc(Number(n));
+  if (!Number.isFinite(n)) return "";
+  if (n < 0) return "âm " + numToVi(-n);
+  if (n === 0) return "không";
+  if (n < 10) return _DIGITS[n];
+  if (n < 20) {
+    if (n === 10) return "mười";
+    if (n === 15) return "mười lăm";
+    return "mười " + _DIGITS[n % 10];
+  }
+  if (n < 100) {
+    const t = Math.floor(n / 10);
+    const u = n % 10;
+    const head = _DIGITS[t] + " mươi";
+    if (u === 0) return head;
+    if (u === 1) return head + " mốt";
+    if (u === 4) return head + " tư";
+    if (u === 5) return head + " lăm";
+    return head + " " + _DIGITS[u];
+  }
+  if (n < 1000) {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    const head = _DIGITS[h] + " trăm";
+    if (rem === 0) return head;
+    if (rem < 10) return head + " lẻ " + _DIGITS[rem];
+    return head + " " + numToVi(rem);
+  }
+  if (n < 1_000_000) {
+    const th = Math.floor(n / 1000);
+    const rem = n % 1000;
+    const head = numToVi(th) + " nghìn";
+    if (rem === 0) return head;
+    if (rem < 10) return head + " không trăm lẻ " + _DIGITS[rem];
+    if (rem < 100) return head + " không trăm " + numToVi(rem);
+    return head + " " + numToVi(rem);
+  }
+  const m = Math.floor(n / 1_000_000);
+  const rem = n % 1_000_000;
+  const head = numToVi(m) + " triệu";
+  if (rem === 0) return head;
+  if (rem % 100000 === 0) return head + " " + numToVi(Math.floor(rem / 1000)) + " nghìn";
+  return head + " " + numToVi(rem);
+}
+
+function intToViSafe(tok) {
+  const clean = String(tok || "").replace(/[.,]/g, "");
+  if (/^\d{1,10}$/.test(clean)) return numToVi(parseInt(clean, 10));
+  return tok;
+}
+
+function priceRangeSpoken(raw) {
+  let s = String(raw || "")
+    .replace(/(?:vn)?đ\s*\/\s*(?:kg|kí|ký)|đồng\s*\/\s*(?:kg|kí|ký)/gi, "")
+    .replace(/[–—~]/g, "-");
+  const nums = (s.match(/\d+(?:\.\d{3})*/g) || []).map((x) => x.trim());
+  if (!nums.length) return s.trim();
+  const lastHasK = nums[nums.length - 1].includes(".") && nums[nums.length - 1].split(".").pop().length === 3;
+  const parsed = nums
+    .map((tok) => {
+      const c = tok.replace(/\./g, "");
+      if (!/^\d+$/.test(c)) return null;
+      let v = parseInt(c, 10);
+      if (v < 100 && lastHasK) v *= 1000;
+      return v;
+    })
+    .filter((v) => v !== null);
+  if (!parsed.length) return s.trim();
+  const lo = Math.min(...parsed);
+  const hi = Math.max(...parsed);
+  return lo === hi ? numToVi(lo) : `từ ${numToVi(lo)} đến ${numToVi(hi)}`;
+}
+
 /**
- * Chuẩn hóa văn bản sang văn nói tự nhiên (không viết tắt, không kí tự /, -, %, ...).
- * Ví dụ: "PNJ" -> "pi en gi", "SJC" -> "ét gi xi", "đ/kg" -> "đồng một ký".
+ * Chuẩn hóa văn bản sang văn nói tự nhiên (VD: "1000 đ/ kí" -> "một nghìn đồng một kí").
  */
 export function normalizeForSpeech(text) {
   let s = String(text ?? "");
+
+  // Shorthand or full ranges like "10-11-12.000 đ/kg" or "7.000 – 7.150 đ/kg"
+  s = s.replace(
+    /(?<![\d.])(\d{1,3}(?:\.\d{3})*(?:\s*[-–—~]\s*\d{1,3}(?:\.\d{3})*)+)\s*(?:vn)?đ(?:ồng)?\s*\/\s*(?:kg|kí|ký)/gi,
+    (_, range) => `${priceRangeSpoken(range)} đồng một kí`
+  );
+  // 2-3k/kg and 2-3k
+  s = s.replace(
+    /(\d+)\s*[-–—~]\s*(\d+)\s*k\s*\/\s*(?:kg|kí|ký)/gi,
+    (_, a, b) => `từ ${numToVi(a)} đến ${numToVi(b)} nghìn đồng một kí`
+  );
+  s = s.replace(
+    /(\d+)\s*[-–—~]\s*(\d+)\s*k\b/gi,
+    (_, a, b) => `từ ${numToVi(a)} đến ${numToVi(b)} nghìn`
+  );
+  // Inline price + unit: 1000 đ/ kí, 1.000đ/kg, 20.000 đồng/kg
+  s = s.replace(
+    /(\d+(?:\.\d{3})*)\s*(?:vn)?đ(?:ồng)?\s*\/\s*(?:kg|kí|ký)/gi,
+    (_, num) => `${intToViSafe(num)} đồng một kí`
+  );
+  s = s.replace(
+    /(\d+(?:\.\d{3})*)\s*(?:vn)?đ(?:ồng)?\s*\/\s*lượng/gi,
+    (_, num) => `${intToViSafe(num)} đồng một lượng`
+  );
+  s = s.replace(
+    /(\d+(?:\.\d{3})*)\s*đồng\b/gi,
+    (_, num) => `${intToViSafe(num)} đồng`
+  );
+
   const rules = [
     [/\bTP\.\s*HCM\b/gi, "thành phố Hồ Chí Minh"],
     [/\bĐBSCL\b/gi, "đồng bằng sông Cửu Long"],
@@ -58,9 +162,11 @@ export function normalizeForSpeech(text) {
     [/\b14K\b/gi, "mười bốn ca"],
     [/\b10K\b/gi, "mười ca"],
     [/999\.9|9999/g, "bốn số chín"],
-    [/\bđ\s*\/\s*kg\b|\bđồng\s*\/\s*kg\b/gi, "đồng một ký"],
-    [/\bđ\s*\/\s*lượng\b|\bđồng\s*\/\s*lượng\b/gi, "đồng một lượng"],
-    [/\bkg\b/gi, "ký"],
+    [/(?:vn)?đ(?:ồng)?\s*\/\s*(?:kg|kí|ký)/gi, " đồng một kí "],
+    [/(?:vn)?đ(?:ồng)?\s*\/\s*lượng/gi, " đồng một lượng "],
+    [/\bkg\b/gi, "kí"],
+    [/\bký\b/gi, "kí"],
+    [/\bngàn\b/gi, "nghìn"],
     [/\bBQ\b/gi, "bình quân"],
     [/\bXK\b/gi, "xuất khẩu"],
     [/\bĐVT\b/gi, "đơn vị tính"],
@@ -78,9 +184,8 @@ export function normalizeForSpeech(text) {
     [/\s*;\s*/g, ", "]
   ];
   for (const [re, rep] of rules) s = s.replace(re, rep);
-  // Strip thousand-separator dots so TTS reads natural numbers
-  s = s.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2");
-  s = s.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2");
+
+  s = s.replace(/\b\d{1,3}(?:\.\d{3})+\b/g, (m) => intToViSafe(m));
   s = s.replace(/\s+([,.])/g, "$1");
   s = s.replace(/([,.]){2,}/g, "$1");
   return s.replace(/\s+/g, " ").trim();
@@ -102,6 +207,7 @@ function getAudio() {
     audioEl.addEventListener("ended", () => {
       state.playing = false;
       state.mode = "idle";
+      state.label = "idle";
       state.currentTime = 0;
       emit();
     });
@@ -123,7 +229,7 @@ export function stopAllAudio() {
   if ("speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch {}
   }
-  state = { ...state, playing: false, mode: "idle", currentTime: 0, error: "" };
+  state = { ...state, playing: false, mode: "idle", label: "idle", currentTime: 0, error: "" };
   emit();
 }
 
@@ -148,7 +254,7 @@ export function speakText(text, rate = state.rate, tag = "speech") {
   }
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = "vi-VN";
-  utter.rate = Math.max(0.75, Math.min(1.4, Number(rate) || 1.0));
+  utter.rate = Math.max(0.9, Math.min(1.8, Number(rate) || 1.2));
   const v = pickVietnameseVoice();
   if (v) utter.voice = v;
 
@@ -172,16 +278,27 @@ export function speakText(text, rate = state.rate, tag = "speech") {
   return true;
 }
 
-export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate, versionStamp = "" } = {}) {
+export function resolveMarketAudioUrl(market, key) {
+  const rel = market?.audio_urls?.[key];
+  if (rel && /^https?:\/\//i.test(rel)) return rel;
+  if (rel) {
+    const base = APP_CONFIG.marketAudioBaseUrl || "https://dar48305-design.github.io/GiaThiTruong/audio/";
+    const file = rel.replace(/^\.\/audio\//, "").replace(/^\.\//, "");
+    return `${base}${file}`;
+  }
+  return "";
+}
+
+export async function toggleAudioClip({ url = "", fallbackText = "", rate = state.rate, label = "bulletin", versionStamp = "" } = {}) {
   const el = getAudio();
 
-  if (state.playing && state.mode === "audio" && state.label === "bulletin") {
+  if (state.playing && state.mode === "audio" && state.label === label) {
     el.pause();
     state.playing = false;
     emit();
     return;
   }
-  if (!state.playing && state.mode === "audio" && state.label === "bulletin" && el.src && el.currentTime > 0 && el.currentTime < (el.duration || 1)) {
+  if (!state.playing && state.mode === "audio" && state.label === label && el.src && el.currentTime > 0 && el.currentTime < (el.duration || 1)) {
     el.playbackRate = rate;
     try {
       await el.play();
@@ -190,16 +307,24 @@ export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate
       return;
     } catch {}
   }
-  if (state.playing && state.mode === "speech" && state.label === "bulletin") {
+  if (state.playing && state.mode === "speech" && state.label === label) {
     stopAllAudio();
     return;
   }
 
   stopAllAudio();
+
+  if (!url) {
+    if (fallbackText) {
+      speakText(fallbackText, rate, label);
+    }
+    return;
+  }
+
   const bust = versionStamp ? encodeURIComponent(versionStamp) : String(Math.floor(Date.now() / 60000));
-  el.src = `${APP_CONFIG.marketAudioUrl}?t=${bust}`;
+  el.src = `${url}${url.includes("?") ? "&" : "?"}t=${bust}`;
   el.playbackRate = rate;
-  state.rate = rate; state.mode = "audio"; state.label = "bulletin"; state.error = "";
+  state.rate = rate; state.mode = "audio"; state.label = label; state.error = "";
   emit();
 
   try {
@@ -208,14 +333,24 @@ export async function toggleBulletinAudio({ fallbackText = "", rate = state.rate
     emit();
   } catch {
     if (fallbackText) {
-      state.error = "Chưa có file bản tin MP3, đang đọc bằng giọng trên máy.";
-      speakText(fallbackText, rate, "bulletin");
+      state.error = "Không tải được audio đồng bộ, đang đọc bằng giọng máy.";
+      speakText(fallbackText, rate, label);
     } else {
       state.playing = false; state.mode = "idle"; state.label = "idle";
       state.error = "Chưa tải được bản tin âm thanh.";
       emit();
     }
   }
+}
+
+export function toggleBulletinAudio({ fallbackText = "", rate = state.rate, versionStamp = "" } = {}) {
+  return toggleAudioClip({
+    url: APP_CONFIG.marketAudioUrl,
+    fallbackText,
+    rate,
+    label: "bulletin",
+    versionStamp
+  });
 }
 
 export function formatSec(sec) {

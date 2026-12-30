@@ -1,6 +1,7 @@
 import { APP_CONFIG, ICONS } from "../config.js";
 import { esc, getPrefs, readJSON, writeJSON } from "../store.js";
-import { speakText, stopAllAudio, subscribeTTS } from "../tts.js";
+import { getCachedMarketData } from "../marketData.js";
+import { resolveMarketAudioUrl, stopAllAudio, subscribeTTS, toggleAudioClip } from "../tts.js";
 
 const MODULE_CFG = APP_CONFIG.modules.find((m) => m.id === "cup-dien");
 const DATA_URL = MODULE_CFG ? MODULE_CFG.dataUrl : "https://dar48305-design.github.io/Lichcupdientanan/data.json";
@@ -45,6 +46,9 @@ const dlab = (i) => {
 };
 
 export function getCupDienSettings() { return getSettings(); }
+export function isDefaultCupDienArea(s = getSettings()) {
+  return s.src === "tan-an" && wk(s.ward || "") === "khanh-hau" && !String(s.kw || "").trim();
+}
 function getSettings() {
   return { ...DEFAULT_SETTINGS, ...(readJSON(SETTINGS_KEY, {}) || {}) };
 }
@@ -542,7 +546,15 @@ export function renderCupDien(root, ctx, initialTab = "schedule") {
         const speech = rs.length
           ? `Lịch cúp điện tại ${where}: có ${rs.length} lịch sắp tới. ` + rs.slice(0, 5).map((r) => `${labelUpper(r.n)}, ngày ${dlab(r)}, lúc ${hhmm(r.time)}, khu vực ${String(r.area || "").slice(0, 120)}.`).join(" ")
           : `Hiện không có lịch cúp điện tại ${where} trong ${state.days} ngày tới.`;
-        speakText(speech, getPrefs().speechRate || 1.0, "cup-dien");
+        const market = getCachedMarketData();
+        const useMp3 = isDefaultCupDienArea(state) && !!market?.audio_urls?.cup_dien;
+        toggleAudioClip({
+          url: useMp3 ? resolveMarketAudioUrl(market, "cup_dien") : "",
+          fallbackText: (useMp3 && market?.card_summaries?.cup_dien) || speech,
+          rate: getPrefs().speechRate || 1.2,
+          label: "cup_dien",
+          versionStamp: market?.updated_at || ""
+        });
       });
     }
 

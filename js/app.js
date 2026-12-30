@@ -71,8 +71,8 @@ function renderNav(activeRoute) {
               : activeRoute === item.route || activeRoute.startsWith(`${item.route}/`);
           return `
             <a class="nav-item ${isActive ? "active" : ""}" href="#${esc(item.route)}" id="nav-${esc(item.id)}" aria-current="${isActive ? "page" : "false"}">
-              ${item.icon}
-              <span>${esc(item.label)}</span>
+              <span class="nav-icon">${item.icon}</span>
+              <span class="nav-label">${esc(item.label)}</span>
             </a>
           `;
         })

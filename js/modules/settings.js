@@ -1,4 +1,4 @@
-import { APP_CONFIG, ICONS } from "../config.js";
+import { APP_CONFIG, ICONS, SPEECH_SPEEDS } from "../config.js";
 import { esc, getPrefs, setPrefs } from "../store.js";
 import { setPlaybackRate } from "../tts.js";
 import { canInstallPWA, checkRemoteVersion, isStandalonePWA, promptInstallPWA } from "../updater.js";
@@ -34,9 +34,9 @@ export function renderSettings(root, ctx) {
           <div class="field">
             <span class="field-label">Tốc độ đọc bản tin mặc định</span>
             <div class="option-pills" role="group" aria-label="Chọn tốc độ đọc">
-              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 0.85) < 0.05 ? "active" : ""}" data-rate-opt="0.85" type="button">Chậm</button>
-              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 1.0) < 0.05 ? "active" : ""}" data-rate-opt="1.0" type="button">Vừa</button>
-              <button class="option-pill ${Math.abs((prefs.speechRate || 1) - 1.15) < 0.05 ? "active" : ""}" data-rate-opt="1.15" type="button">Nhanh</button>
+              ${SPEECH_SPEEDS.map(
+                (sp) => `<button class="option-pill ${Math.abs((prefs.speechRate || 1.2) - sp.val) < 0.06 ? "active" : ""}" data-rate-opt="${sp.val}" type="button">${esc(sp.label)}</button>`
+              ).join("")}
             </div>
           </div>
 
